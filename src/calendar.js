@@ -44,7 +44,10 @@ function calendarId() {
 async function createEvent(booking, slotMinutes) {
   try {
     const cal = getCalendar();
-    if (!cal) return null;
+    if (!cal) {
+      console.log('Google Agenda: não configurada, agendamento só no arquivo local.');
+      return null;
+    }
     const start = new Date(`${booking.date}T${booking.hour}:00-03:00`);
     const end = new Date(start.getTime() + (slotMinutes || 60) * 60000);
     const res = await cal.events.insert({
@@ -56,6 +59,7 @@ async function createEvent(booking, slotMinutes) {
         end: { dateTime: end.toISOString(), timeZone: 'America/Sao_Paulo' },
       },
     });
+    console.log('Google Agenda: evento criado:', res.data.id);
     return res.data.id || null;
   } catch (e) {
     console.error('Google Agenda: não consegui criar o evento:', e.message);
