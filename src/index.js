@@ -99,8 +99,18 @@ client.on('qr', (qr) => {
 client.on('ready', () => console.log('✅ Lunares Pilates — robô pronto e conectado.'));
 client.on('auth_failure', (m) => console.error('Falha de autenticação:', m));
 
+let readyAt = 0;
+client.on('ready', () => { readyAt = Date.now(); });
+
 client.on('message', async (msg) => {
   if (msg.fromMe || msg.isStatus) return;
+  // Nunca responder em grupos nem em listas de transmissão:
+  // sem isso, o robô respondia a todo mundo que mandava mensagem.
+  if (msg.from.endsWith('@g.us') || msg.from.endsWith('@broadcast')) return;
+  // Ignorar mensagens antigas sincronizadas ao conectar
+  // (só responde o que chegar depois de pronto).
+  if (!readyAt || Date.now() - readyAt < 10000) return;
+  if (msg.timestamp && Date.now() - msg.timestamp * 1000 > 120000) return;
   const phone = msg.from;
   const text = (msg.body || '').trim().toLowerCase();
 
