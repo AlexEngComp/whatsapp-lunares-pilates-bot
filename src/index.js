@@ -81,7 +81,15 @@ function menuText() {
 // ---------- bot ----------
 const client = new Client({
   authStrategy: new LocalAuth({ dataPath: path.join(__dirname, '.wwebjs_auth') }),
-  puppeteer: { headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] },
+  puppeteer: {
+    headless: true,
+    args: ['--no-sandbox', '--disable-setuid-sandbox'],
+    // Se o Chrome baixado for outra versao, aponte para ele:
+    // set PUPPETEER_EXECUTABLE_PATH=C:\Users\alex_\.cache\puppeteer\chrome\win64-159.0.8154.59\chrome-win64\chrome.exe
+    ...(process.env.PUPPETEER_EXECUTABLE_PATH
+      ? { executablePath: process.env.PUPPETEER_EXECUTABLE_PATH }
+      : {}),
+  },
 });
 
 client.on('qr', (qr) => {
