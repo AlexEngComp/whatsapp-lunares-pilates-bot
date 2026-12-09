@@ -182,11 +182,15 @@ client.on('message', async (msg) => {
     s.step = 'choose_day';
     s.days = nextBusinessDays(5);
     const days = s.days.map((d, i) => `${i + 1}️⃣ ${fmtDate(d)}`).join('\n');
-    return reply(`Você escolheu *${chosen.name}*.\nQual dia?\n${days}\n\nDigite o número do dia.`);
+    return reply(`Você escolheu *${chosen.name}*.\nQual dia?\n${days}\n6️⃣ Outra data\n\nDigite o número do dia.`);
   }
 
   // ---------- agendar: dia ----------
   if (s.step === 'choose_day') {
+    if (text === '6') {
+      s.step = 'choose_other_day';
+      return reply('Qual data? Digite no formato dia/mês, ex.: 21/12');
+    }
     const idx = parseInt(text, 10) - 1;
     if (Number.isNaN(idx) || !s.days || !s.days[idx]) {
       return reply('Dia inválido. Digite o número do dia ou *menu* para voltar.');
@@ -195,6 +199,33 @@ client.on('message', async (msg) => {
     s.dateLabel = fmtDate(s.days[idx]);
     const free = freeSlots(s.date);
     if (!free.length) return reply(`Sem horários livres em ${s.dateLabel}. Digite *menu* e tente outro dia.`);
+    s.step = 'choose_hour';
+    s.free = free;
+    const hours = free.map((h, i) => `${i + 1}️⃣ ${h}`).join('\n');
+    return reply(`Horários livres em ${s.dateLabel}:\n${hours}\n\nDigite o número do horário.`);
+  }
+
+  // ---------- agendar: outra data (dia/mês) ----------
+  if (s.step === 'choose_other_day') {
+    const m = (msg.body || '').trim().match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/);
+    if (!m) return reply('Data inválida. Digite no formato dia/mês, ex.: 21/12');
+    const day = parseInt(m[1], 10);
+    const month = parseInt(m[2], 10) - 1;
+    let year = m[3] ? parseInt(m[3], 10) : new Date().getFullYear();
+    if (year < 100) year += 2000;
+    const d = new Date(year, month, day);
+    if (d.getDate() !== day || d.getMonth() !== month || d.getFullYear() !== year) {
+      return reply('Data inválida. Digite no formato dia/mês, ex.: 21/12');
+    }
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const max = new Date(); max.setDate(max.getDate() + 30);
+    if (d < today) return reply('Essa data já passou. Digite outra data no formato dia/mês, ex.: 21/12');
+    if (d > max) return reply('Só agendamos até 30 dias à frente. Digite outra data no formato dia/mês, ex.: 21/12');
+    if (!isBusinessDay(d)) return reply('Atendemos só de segunda a sexta. Digite outra data no formato dia/mês, ex.: 21/12');
+    s.date = isoDate(d);
+    s.dateLabel = fmtDate(d);
+    const free = freeSlots(s.date);
+    if (!free.length) return reply(`Sem horários livres em ${s.dateLabel}. Digite outra data ou *menu* para voltar.`);
     s.step = 'choose_hour';
     s.free = free;
     const hours = free.map((h, i) => `${i + 1}️⃣ ${h}`).join('\n');
