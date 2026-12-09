@@ -25,7 +25,11 @@ o `npm install` já baixa o navegador que o robô usa.
 git clone https://github.com/AlexEngComp/whatsapp-lunares-pilates-bot.git
 cd whatsapp-lunares-pilates-bot
 npm install
+npx puppeteer browsers install chrome
 ```
+
+O último comando baixa o Chrome que o robô usa. Sem ele,
+o `npm start` dá o erro "Could not find Chrome".
 
 ## 3. Ligar o robô
 
