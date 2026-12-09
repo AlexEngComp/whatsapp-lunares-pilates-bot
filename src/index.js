@@ -305,7 +305,7 @@ client.on('message', async (msg) => {
     // Google Agenda (se configurada): apaga o evento correspondente.
     if (target.googleEventId) await calendar.deleteEvent(target.googleEventId);
     resetSession(phone);
-    return reply(`Agendamento de ${target.date.split('-').reverse().join('/')} às ${target.hour} cancelado. Digite *1* para agendar outro horário.`);
+    return reply(`Agendamento de ${target.date.split('-').reverse().join('/')} às ${target.hour} cancelado. Digite *1* para agendar outro horário ou *menu* para voltar ao menu.`);
   }
 
   return reply('Digite *menu* para ver as opções.');
