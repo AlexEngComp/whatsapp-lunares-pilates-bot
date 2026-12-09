@@ -1,0 +1,250 @@
+// Lunares Pilates — Robô de agendamento para WhatsApp
+// Protótipo rápido com whatsapp-web.js (QR Code).
+// Rode: npm install && npm start, escaneie o QR com o WhatsApp do estúdio.
+// Para produção / negócio, o caminho recomendado é migrar para a
+// API oficial do WhatsApp Business (Meta Cloud API) — mesmo fluxo,
+// só muda a camada de envio/recebimento. Veja o README.
+
+const fs = require('fs');
+const path = require('path');
+const qrcode = require('qrcode-terminal');
+const { Client, LocalAuth } = require('whatsapp-web.js');
+const config = require('./config');
+
+const DB_PATH = path.join(__dirname, 'appointments.json');
+
+// ---------- armazenamento simples (JSON) ----------
+// Em produção, troque por banco de dados / Google Agenda.
+// Formato: [{ id, phone, name, classType, date: '2026-12-09', hour: '09:00', createdAt }]
+function loadAppointments() {
+  try {
+    return JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
+  } catch {
+    return [];
+  }
+}
+function saveAppointments(list) {
+  fs.writeFileSync(DB_PATH, JSON.stringify(list, null, 2));
+}
+
+// ---------- datas e horários ----------
+// Segunda a sexta, 8h às 20h. Último início 19h (aula de 60 min).
+function isBusinessDay(date) {
+  return config.studio.days.includes(date.getDay());
+}
+function nextBusinessDays(count = 5) {
+  const out = [];
+  const d = new Date();
+  d.setDate(d.getDate() + 1); // a partir de amanhã
+  while (out.length < count) {
+    if (isBusinessDay(d)) out.push(new Date(d));
+    d.setDate(d.getDate() + 1);
+  }
+  return out;
+}
+function fmtDate(date) {
+  return date.toLocaleDateString('pt-BR', {
+    weekday: 'short', day: '2-digit', month: '2-digit', timeZone: config.studio.timezone,
+  });
+}
+function isoDate(date) {
+  return date.toLocaleDateString('en-CA', { timeZone: config.studio.timezone });
+}
+function slotsForDay(iso) {
+  const slots = [];
+  for (let h = config.studio.openHour; h < config.studio.closeHour; h++) {
+    slots.push(`${String(h).padStart(2, '0')}:00`);
+  }
+  return slots;
+}
+function freeSlots(iso) {
+  const all = loadAppointments();
+  // capacityPerSlot = 1: um agendamento por horário.
+  // Com turma, conte por horário em vez de por dia — ajuste aqui.
+  const byHour = {};
+  all.filter((a) => a.date === iso).forEach((a) => {
+    byHour[a.hour] = (byHour[a.hour] || 0) + 1;
+  });
+  return slotsForDay(iso).filter((h) => (byHour[h] || 0) < (config.capacityPerSlot ?? 1));
+}
+
+// ---------- estado da conversa (por telefone) ----------
+const sessions = new Map(); // phone -> { step, classType, date, hour, name, list }
+
+function resetSession(phone) {
+  sessions.set(phone, { step: 'menu' });
+}
+function menuText() {
+  return config.messages.welcome;
+}
+
+// ---------- bot ----------
+const client = new Client({
+  authStrategy: new LocalAuth({ dataPath: path.join(__dirname, '.wwebjs_auth') }),
+  puppeteer: { headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] },
+});
+
+client.on('qr', (qr) => {
+  console.log('Escaneie o QR Code com o WhatsApp do Lunares Pilates:');
+  qrcode.generate(qr, { small: true });
+});
+client.on('ready', () => console.log('✅ Lunares Pilates — robô pronto e conectado.'));
+client.on('auth_failure', (m) => console.error('Falha de autenticação:', m));
+
+client.on('message', async (msg) => {
+  if (msg.fromMe || msg.isStatus) return;
+  const phone = msg.from;
+  const text = (msg.body || '').trim().toLowerCase();
+
+  if (!sessions.has(phone)) resetSession(phone);
+  const s = sessions.get(phone);
+
+  const reply = async (t) => msg.reply(t);
+
+  // Voltar ao menu a qualquer momento
+  if (['menu', '0', 'oi', 'olá', 'ola', 'bom dia', 'boa tarde', 'boa noite'].includes(text)) {
+    resetSession(phone);
+    return reply(menuText());
+  }
+
+  // ---------- menu ----------
+  if (s.step === 'menu') {
+    if (text === '1') {
+      s.step = 'choose_type';
+      const types = config.classTypes.map((t) => `${t.id}️⃣ ${t.name} (${t.minutes} min)`).join('\n');
+      return reply(`Qual tipo de aula?\n${types}\n\nDigite o número.`);
+    }
+    if (text === '2') {
+      const mine = loadAppointments().filter((a) => a.phone === phone);
+      if (!mine.length) return reply('Você ainda não tem agendamentos. Digite *1* para agendar ou *menu* para voltar.');
+      const list = mine.map((a, i) => `${i + 1}. ${a.classType} — ${a.date.split('-').reverse().join('/')} às ${a.hour} (${a.name})`).join('\n');
+      return reply(`Seus agendamentos no ${config.studio.name}:\n${list}\n\nDigite *menu* para voltar.`);
+    }
+    if (text === '3') {
+      const mine = loadAppointments().filter((a) => a.phone === phone);
+      if (!mine.length) return reply('Você não tem agendamentos para cancelar. Digite *menu* para voltar.');
+      s.step = 'cancel_choose';
+      s.list = mine;
+      const list = mine.map((a, i) => `${i + 1}. ${a.classType} — ${a.date.split('-').reverse().join('/')} às ${a.hour}`).join('\n');
+      return reply(`Qual agendamento quer cancelar?\n${list}\n\nDigite o número.`);
+    }
+    if (text === '4') {
+      return reply(
+        `*${config.studio.name}*\n` +
+        `🕗 Segunda a sexta, das 8h às 20h\n` +
+        `⏱️ Aulas de ${config.slotMinutes} min\n` +
+        `📚 ${config.classTypes.map((t) => t.name).join(' • ')}\n\n` +
+        `Digite *1* para agendar ou *5* para falar com uma atendente.`
+      );
+    }
+    if (text === '5') {
+      return reply('Claro! Uma atendente vai te responder por aqui em breve. Se preferir, digite *menu* para voltar ao atendimento automático.');
+    }
+    return reply('Não entendi. Digite *menu* para ver as opções.');
+  }
+
+  // ---------- agendar: tipo ----------
+  if (s.step === 'choose_type') {
+    const chosen = config.classTypes.find((t) => t.id === text);
+    if (!chosen) return reply('Opção inválida. Digite o número do tipo de aula ou *menu* para voltar.');
+    s.classType = chosen.name;
+    s.step = 'choose_day';
+    s.days = nextBusinessDays(5);
+    const days = s.days.map((d, i) => `${i + 1}️⃣ ${fmtDate(d)}`).join('\n');
+    return reply(`Você escolheu *${chosen.name}*.\nQual dia?\n${days}\n\nDigite o número do dia.`);
+  }
+
+  // ---------- agendar: dia ----------
+  if (s.step === 'choose_day') {
+    const idx = parseInt(text, 10) - 1;
+    if (Number.isNaN(idx) || !s.days || !s.days[idx]) {
+      return reply('Dia inválido. Digite o número do dia ou *menu* para voltar.');
+    }
+    s.date = isoDate(s.days[idx]);
+    s.dateLabel = fmtDate(s.days[idx]);
+    const free = freeSlots(s.date);
+    if (!free.length) return reply(`Sem horários livres em ${s.dateLabel}. Digite *menu* e tente outro dia.`);
+    s.step = 'choose_hour';
+    s.free = free;
+    const hours = free.map((h, i) => `${i + 1}️⃣ ${h}`).join('\n');
+    return reply(`Horários livres em ${s.dateLabel}:\n${hours}\n\nDigite o número do horário.`);
+  }
+
+  // ---------- agendar: horário ----------
+  if (s.step === 'choose_hour') {
+    const idx = parseInt(text, 10) - 1;
+    if (Number.isNaN(idx) || !s.free || !s.free[idx]) {
+      return reply('Horário inválido. Digite o número do horário ou *menu* para voltar.');
+    }
+    s.hour = s.free[idx];
+    s.step = 'ask_name';
+    return reply(`Ótimo! *${s.classType}* em ${s.dateLabel} às ${s.hour}.\nQual é o seu nome completo?`);
+  }
+
+  // ---------- agendar: nome + confirmação ----------
+  if (s.step === 'ask_name') {
+    s.name = msg.body.trim();
+    s.step = 'confirm';
+    return reply(
+      `Confirme seu agendamento:\n` +
+      `📍 ${config.studio.name}\n` +
+      `🧘 ${s.classType}\n` +
+      `📅 ${s.dateLabel} às ${s.hour}\n` +
+      `👤 ${s.name}\n\n` +
+      `Digite *sim* para confirmar ou *não* para cancelar.`
+    );
+  }
+  if (s.step === 'confirm') {
+    if (text === 'sim' || text === 'confirmar') {
+      // Reconfere a disponibilidade: o horário pode ter sido
+      // ocupado por outro cliente depois de ser exibido.
+      const stillFree = freeSlots(s.date);
+      if (!stillFree.includes(s.hour)) {
+        if (!stillFree.length) {
+          resetSession(phone);
+          return reply(`Esse horário em ${s.dateLabel} acabou de ser ocupado e não há mais horários livres nesse dia. Digite *menu* e tente outro dia.`);
+        }
+        s.step = 'choose_hour';
+        s.free = stillFree;
+        const hours = stillFree.map((h, i) => `${i + 1}️⃣ ${h}`).join('\n');
+        return reply(`Esse horário em ${s.dateLabel} acabou de ser ocupado por outro cliente.\n\nHorários ainda livres em ${s.dateLabel}:\n${hours}\n\nDigite o número do horário.`);
+      }
+      const all = loadAppointments();
+      const booking = {
+        id: Date.now().toString(),
+        phone, name: s.name, classType: s.classType,
+        date: s.date, hour: s.hour,
+        createdAt: new Date().toISOString(),
+      };
+      all.push(booking);
+      saveAppointments(all);
+      resetSession(phone);
+      return reply(
+        `✅ Agendamento confirmado!\n` +
+        `*${config.studio.name}* — ${booking.classType}\n` +
+        `📅 ${s.dateLabel} às ${s.hour}\n` +
+        `👤 ${s.name}\n\n` +
+        `Chegue 10 minutos antes. Para cancelar, digite *3* no menu.`
+      );
+    }
+    resetSession(phone);
+    return reply('Tudo bem, agendamento cancelado. Digite *menu* para começar de novo.');
+  }
+
+  // ---------- cancelar ----------
+  if (s.step === 'cancel_choose') {
+    const idx = parseInt(text, 10) - 1;
+    if (Number.isNaN(idx) || !s.list || !s.list[idx]) {
+      return reply('Número inválido. Digite o número do agendamento ou *menu* para voltar.');
+    }
+    const target = s.list[idx];
+    const all = loadAppointments().filter((a) => a.id !== target.id);
+    saveAppointments(all);
+    resetSession(phone);
+    return reply(`Agendamento de ${target.date.split('-').reverse().join('/')} às ${target.hour} cancelado. Digite *1* para agendar outro horário.`);
+  }
+
+  return reply('Digite *menu* para ver as opções.');
+});
+
+client.initialize();

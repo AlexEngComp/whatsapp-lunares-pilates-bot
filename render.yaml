@@ -1,0 +1,17 @@
+# Lunares Pilates — deploy para Render (worker, não web)
+# O bot não é um site, então não use Static Site nem Web Service.
+# Use Background Worker + Persistent Disk.
+services:
+  - type: worker
+    name: lunares-pilates-bot
+    env: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: node src/index.js
+    disk:
+      name: lunares-data
+      mountPath: /opt/render/project/src/.wwebjs_auth
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
