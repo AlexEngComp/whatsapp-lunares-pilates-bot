@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const qrcode = require('qrcode-terminal');
-const { Client, LocalAuth, List } = require('whatsapp-web.js');
+const { Client, LocalAuth } = require('whatsapp-web.js');
 const config = require('./config');
 const calendar = require('./calendar');
 
@@ -181,19 +181,8 @@ client.on('message', async (msg) => {
     s.classType = chosen.name;
     s.step = 'choose_day';
     s.days = nextBusinessDays(5);
-    // Lista para tocar: cada linha manda de volta o seu número,
-    // que o passo de escolher o dia já entende.
-    const rows = s.days.map((d, i) => ({ id: String(i + 1), title: fmtDate(d), description: '' }));
-    rows.push({ id: '6', title: 'Outra data', description: 'Escolher outro dia' });
-    const list = new List(
-      `Você escolheu *${chosen.name}*.\nQual dia?`,
-      'Escolher dia',
-      [{ title: 'Próximos dias', rows }],
-      'Lunares Pilates',
-      'Toque em um dia para escolher'
-    );
-    await client.sendMessage(phone, list);
-    return;
+    const days = s.days.map((d, i) => `${i + 1}️⃣ ${fmtDate(d)}`).join('\n');
+    return reply(`Você escolheu *${chosen.name}*.\nQual dia?\n${days}\n6️⃣ Outra data\n\nDigite o número do dia.`);
   }
 
   // ---------- agendar: dia ----------
