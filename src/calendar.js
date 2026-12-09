@@ -37,9 +37,12 @@ function getCalendar() {
 function formatPhone(booking) {
   const p = (booking.phoneNumber || booking.phone || '').replace(/@.*$/, '').replace(/\D/g, '');
   if (!p) return '';
-  // 5511999999999 -> +55 (11) 99999-9999 ; sem DDI, mostra só os dígitos.
+  // 5511999999999 -> +55 (11) 99999-9999
   const m = p.match(/^(\d{2})(\d{2})(\d{4,5})(\d{4})$/);
   if (m) return `+${m[1]} (${m[2]}) ${m[3]}-${m[4]}`;
+  // 11999999999 -> (11) 99999-9999
+  const br = p.match(/^(\d{2})(\d{4,5})(\d{4})$/);
+  if (br) return `(${br[1]}) ${br[2]}-${br[3]}`;
   return `+${p}`;
 }
 

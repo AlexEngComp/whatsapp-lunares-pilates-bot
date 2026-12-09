@@ -209,9 +209,15 @@ client.on('message', async (msg) => {
     return reply(`Ótimo! *${s.classType}* em ${s.dateLabel} às ${s.hour}.\nQual é o seu nome completo?`);
   }
 
-  // ---------- agendar: nome + confirmação ----------
+  // ---------- agendar: nome + telefone + confirmação ----------
   if (s.step === 'ask_name') {
     s.name = msg.body.trim();
+    // Quando o WhatsApp entrega só o @lid, o número detectado não é
+    // o telefone de verdade — aí o robô pergunta o telefone.
+    if (phone.endsWith('@lid')) {
+      s.step = 'ask_phone';
+      return reply(`Prazer, ${s.name}! Qual é o seu telefone com DDD? Ex.: 11999998888`);
+    }
     s.step = 'confirm';
     return reply(
       `Confirme seu agendamento:\n` +
@@ -219,6 +225,23 @@ client.on('message', async (msg) => {
       `🧘 ${s.classType}\n` +
       `📅 ${s.dateLabel} às ${s.hour}\n` +
       `👤 ${s.name}\n\n` +
+      `Digite *sim* para confirmar ou *não* para cancelar.`
+    );
+  }
+  if (s.step === 'ask_phone') {
+    const digits = (msg.body || '').replace(/\D/g, '');
+    if (digits.length < 10 || digits.length > 13) {
+      return reply('Telefone inválido. Digite só os números com DDD, ex.: 11999998888');
+    }
+    s.phoneNumber = digits;
+    s.step = 'confirm';
+    return reply(
+      `Confirme seu agendamento:\n` +
+      `📍 ${config.studio.name}\n` +
+      `🧘 ${s.classType}\n` +
+      `📅 ${s.dateLabel} às ${s.hour}\n` +
+      `👤 ${s.name}\n` +
+      `📱 ${digits}\n\n` +
       `Digite *sim* para confirmar ou *não* para cancelar.`
     );
   }
