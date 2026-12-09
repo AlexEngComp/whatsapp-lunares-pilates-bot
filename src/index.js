@@ -10,6 +10,7 @@ const path = require('path');
 const qrcode = require('qrcode-terminal');
 const { Client, LocalAuth } = require('whatsapp-web.js');
 const config = require('./config');
+const calendar = require('./calendar');
 
 const DB_PATH = path.join(__dirname, 'appointments.json');
 
@@ -236,6 +237,13 @@ client.on('message', async (msg) => {
       };
       all.push(booking);
       saveAppointments(all);
+      // Google Agenda (se configurada): cria o evento e guarda o ID.
+      // Se a Agenda falhar, o agendamento local continua valendo.
+      const eventId = await calendar.createEvent(booking, config.slotMinutes);
+      if (eventId) {
+        booking.googleEventId = eventId;
+        saveAppointments(all);
+      }
       resetSession(phone);
       return reply(
         `✅ Agendamento confirmado!\n` +
@@ -258,6 +266,8 @@ client.on('message', async (msg) => {
     const target = s.list[idx];
     const all = loadAppointments().filter((a) => a.id !== target.id);
     saveAppointments(all);
+    // Google Agenda (se configurada): apaga o evento correspondente.
+    if (target.googleEventId) await calendar.deleteEvent(target.googleEventId);
     resetSession(phone);
     return reply(`Agendamento de ${target.date.split('-').reverse().join('/')} às ${target.hour} cancelado. Digite *1* para agendar outro horário.`);
   }
