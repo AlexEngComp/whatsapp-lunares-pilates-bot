@@ -11,6 +11,11 @@ Sem a configuração, o robô continua funcionando só com o arquivo
    chamada **Lunares Pilates** (ou use uma existente).
 2. Em **Configurações da agenda**, copie o **ID da agenda**
    (parece um e-mail, ex.: `abc123@group.calendar.google.com`).
+   Para a agenda principal, o ID é o seu e-mail do Google.
+
+   **Não use `primary` como ID.** Com conta de serviço, `primary`
+   é o calendário da própria conta de serviço, que ninguém vê —
+   o evento é criado, mas não aparece na sua Agenda.
 
 ## 2. Criar a conta de serviço no Google Cloud
 
