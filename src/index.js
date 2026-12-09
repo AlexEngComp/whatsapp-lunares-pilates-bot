@@ -125,7 +125,10 @@ client.on('message', async (msg) => {
 
   if (!sessions.has(phone)) resetSession(phone);
   const s = sessions.get(phone);
-  s.phoneNumber = phoneNumber;
+  // Não sobrescrever o telefone digitado pela pessoa: a cada
+  // mensagem o contato volta com o @lid, e apagaria o número
+  // que ela acabou de digitar antes da confirmação.
+  if (!s.typedPhone) s.phoneNumber = phoneNumber;
 
   const reply = async (t) => msg.reply(t);
 
@@ -234,6 +237,7 @@ client.on('message', async (msg) => {
       return reply('Telefone inválido. Digite só os números com DDD, ex.: 11999998888');
     }
     s.phoneNumber = digits;
+    s.typedPhone = digits;
     s.step = 'confirm';
     return reply(
       `Confirme seu agendamento:\n` +
