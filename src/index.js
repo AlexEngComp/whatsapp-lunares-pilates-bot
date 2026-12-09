@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const qrcode = require('qrcode-terminal');
-const { Client, LocalAuth } = require('whatsapp-web.js');
+const { Client, LocalAuth, List } = require('whatsapp-web.js');
 const config = require('./config');
 const calendar = require('./calendar');
 
@@ -181,17 +181,31 @@ client.on('message', async (msg) => {
     s.classType = chosen.name;
     s.step = 'choose_day';
     s.days = nextBusinessDays(5);
-    const days = s.days.map((d, i) => `${i + 1}️⃣ ${fmtDate(d)}`).join('\n');
-    return reply(`Você escolheu *${chosen.name}*.\nQual dia?\n${days}\n6️⃣ Outra data\n\nDigite o número do dia.`);
+    // Lista para tocar: cada linha manda de volta o seu número,
+    // que o passo de escolher o dia já entende.
+    const rows = s.days.map((d, i) => ({ id: String(i + 1), title: fmtDate(d), description: '' }));
+    rows.push({ id: '6', title: 'Outra data', description: 'Escolher outro dia' });
+    const list = new List(
+      `Você escolheu *${chosen.name}*.\nQual dia?`,
+      'Escolher dia',
+      [{ title: 'Próximos dias', rows }],
+      'Lunares Pilates',
+      'Toque em um dia para escolher'
+    );
+    await client.sendMessage(phone, list);
+    return;
   }
 
   // ---------- agendar: dia ----------
   if (s.step === 'choose_day') {
-    if (text === '6') {
+    if (text === '6' || text === 'outra data') {
       s.step = 'choose_other_day';
       return reply('Qual data? Digite no formato dia/mês, ex.: 21/12');
     }
-    const idx = parseInt(text, 10) - 1;
+    // Se o WhatsApp mandar o título da linha em vez do número,
+    // casa com o dia da lista.
+    const byLabel = s.days ? s.days.findIndex((d) => fmtDate(d).toLowerCase() === text) : -1;
+    const idx = byLabel >= 0 ? byLabel : parseInt(text, 10) - 1;
     if (Number.isNaN(idx) || !s.days || !s.days[idx]) {
       return reply('Dia inválido. Digite o número do dia ou *menu* para voltar.');
     }
