@@ -113,10 +113,19 @@ client.on('message', async (msg) => {
   if (!readyAt || Date.now() - readyAt < 10000) return;
   if (msg.timestamp && Date.now() - msg.timestamp * 1000 > 120000) return;
   const phone = msg.from;
+  // Telefone de verdade: o msg.from pode vir como @lid
+  // (ex.: 26809219457174@lid), que não é o número da pessoa.
+  // O contato traz o número real em .number.
+  let phoneNumber = msg.from.replace(/@.*$/, '');
+  try {
+    const contact = await msg.getContact();
+    if (contact && contact.number) phoneNumber = String(contact.number).replace(/\D/g, '');
+  } catch { /* sem contato, usa o ID da mensagem */ }
   const text = (msg.body || '').trim().toLowerCase();
 
   if (!sessions.has(phone)) resetSession(phone);
   const s = sessions.get(phone);
+  s.phoneNumber = phoneNumber;
 
   const reply = async (t) => msg.reply(t);
 
@@ -231,7 +240,7 @@ client.on('message', async (msg) => {
       const all = loadAppointments();
       const booking = {
         id: Date.now().toString(),
-        phone, name: s.name, classType: s.classType,
+        phone, phoneNumber: s.phoneNumber, name: s.name, classType: s.classType,
         date: s.date, hour: s.hour,
         createdAt: new Date().toISOString(),
       };

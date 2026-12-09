@@ -34,6 +34,15 @@ function getCalendar() {
   return calendar;
 }
 
+function formatPhone(booking) {
+  const p = (booking.phoneNumber || booking.phone || '').replace(/@.*$/, '').replace(/\D/g, '');
+  if (!p) return '';
+  // 5511999999999 -> +55 (11) 99999-9999 ; sem DDI, mostra só os dígitos.
+  const m = p.match(/^(\d{2})(\d{2})(\d{4,5})(\d{4})$/);
+  if (m) return `+${m[1]} (${m[2]}) ${m[3]}-${m[4]}`;
+  return `+${p}`;
+}
+
 function calendarId() {
   return process.env.GOOGLE_CALENDAR_ID;
 }
@@ -54,7 +63,7 @@ async function createEvent(booking, slotMinutes) {
       calendarId: calendarId(),
       requestBody: {
         summary: `${booking.classType} — ${booking.name}`,
-        description: `Agendamento pelo WhatsApp do Lunares Pilates.\nCliente: ${booking.name}\nTelefone: ${booking.phone}`,
+        description: `Agendamento pelo WhatsApp do Lunares Pilates.\nCliente: ${booking.name}\nTelefone: ${formatPhone(booking)}`,
         start: { dateTime: start.toISOString(), timeZone: 'America/Sao_Paulo' },
         end: { dateTime: end.toISOString(), timeZone: 'America/Sao_Paulo' },
       },
