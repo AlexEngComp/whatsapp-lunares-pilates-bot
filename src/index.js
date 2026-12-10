@@ -132,6 +132,10 @@ client.on('message', async (msg) => {
 
   const reply = async (t) => msg.reply(t);
 
+  // Falando com a atendente: o robô fica em silêncio e não
+  // responde mais nada, só volta quando a pessoa digitar *menu*.
+  if (s.step === 'attendant' && text !== 'menu') return;
+
   // Voltar ao menu a qualquer momento
   if (['menu', '0', 'oi', 'olá', 'ola', 'bom dia', 'boa tarde', 'boa noite'].includes(text)) {
     resetSession(phone);
@@ -169,7 +173,8 @@ client.on('message', async (msg) => {
       );
     }
     if (text === '5') {
-      return reply('Claro! Uma atendente vai te responder por aqui em breve. Se preferir, digite *menu* para voltar ao atendimento automático.');
+      s.step = 'attendant';
+      return reply('Claro! Uma atendente vai te responder por aqui em breve. Quando quiser voltar ao atendimento automático, digite *menu*.');
     }
     return reply('Não entendi. Digite *menu* para ver as opções.');
   }
