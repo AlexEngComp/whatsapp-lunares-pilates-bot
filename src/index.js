@@ -204,7 +204,7 @@ client.on('message', async (msg) => {
     if (!free.length) return reply(`Sem horários livres em ${s.dateLabel}. Digite *menu* e tente outro dia.`);
     s.step = 'choose_hour';
     s.free = free;
-    const hours = free.map((h, i) => `${i + 1}️⃣ ${h}`).join('\n');
+    const hours = free.map((h, i) => `${i + 1}. ${h}`).join('\n');
     return reply(`Horários livres em ${s.dateLabel}:\n${hours}\n\nDigite o número do horário.`);
   }
 
@@ -231,7 +231,7 @@ client.on('message', async (msg) => {
     if (!free.length) return reply(`Sem horários livres em ${s.dateLabel}. Digite outra data ou *menu* para voltar.`);
     s.step = 'choose_hour';
     s.free = free;
-    const hours = free.map((h, i) => `${i + 1}️⃣ ${h}`).join('\n');
+    const hours = free.map((h, i) => `${i + 1}. ${h}`).join('\n');
     return reply(`Horários livres em ${s.dateLabel}:\n${hours}\n\nDigite o número do horário.`);
   }
 
@@ -295,7 +295,7 @@ client.on('message', async (msg) => {
         }
         s.step = 'choose_hour';
         s.free = stillFree;
-        const hours = stillFree.map((h, i) => `${i + 1}️⃣ ${h}`).join('\n');
+        const hours = stillFree.map((h, i) => `${i + 1}. ${h}`).join('\n');
         return reply(`Esse horário em ${s.dateLabel} acabou de ser ocupado por outro cliente.\n\nHorários ainda livres em ${s.dateLabel}:\n${hours}\n\nDigite o número do horário.`);
       }
       const all = loadAppointments();
