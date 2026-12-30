@@ -29,14 +29,18 @@ module.exports = {
 
   messages: {
     welcome:
-      'Olá! Aqui é o *Lunares Pilates* 🌙\n' +
-      'Atendemos de segunda a sexta, das 8h às 20h.\n\n' +
-      'O que você quer fazer?\n' +
-      '1️⃣ Agendar uma aula\n' +
-      '2️⃣ Ver meus agendamentos\n' +
-      '3️⃣ Cancelar um agendamento\n' +
-      '4️⃣ Horários e informações\n' +
-      '5️⃣ Falar com uma atendente\n\n' +
-      'Digite o número da opção ou *menu* a qualquer momento.',
+      '🌙 *LUNARES PILATES* 🌙\n' +
+      '━━━━━━━━━━━━━━━━\n' +
+      'Olá! Seja bem-vindo(a) 😊\n' +
+      '🕗 Segunda a sexta, das 8h às 20h\n\n' +
+      '👇 *O que você quer fazer?*\n\n' +
+      '1️⃣  *Agendar uma aula*\n' +
+      '2️⃣  *Ver meus agendamentos*\n' +
+      '3️⃣  *Cancelar um agendamento*\n' +
+      '4️⃣  *Horários e informações*\n' +
+      '5️⃣  *Falar com uma atendente*\n\n' +
+      '━━━━━━━━━━━━━━━━\n' +
+      '✍️ Digite só o *número* da opção.\n' +
+      'Para voltar aqui, digite *menu*.',
   },
 };
